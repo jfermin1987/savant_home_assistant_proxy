@@ -1,6 +1,8 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# v1.1.84 native Savant color: dimmer_set accepts R,G,B,W,kelvin,Curve (GE Pro / Savant Smart Bulb entities);
+#         color feedback as <id>_color===RRR,GGG,BBB,WWW,LVL,100|KKKK,LVL,100|Curve
 # v1.1.83 on/off commands use the entity domain (light.* -> light.turn_on, switch.* -> switch.turn_on); fixes issue #1
 # v1.1.82 registry persistence: IDs saved to /data (+ mirror in HA config), survive host reboots/updates
 
@@ -1533,12 +1535,19 @@ def ensure_ha_subscribed(entity_ids)
       entity = args[0]
       pct = [[(args[1] || '0').to_f, 0].max, 100].min
 
+      color = entity.to_s.start_with?('light.') ? color_service_data(entity, args[2..7]) : {}
+
       if entity.to_s.start_with?('switch.')
         service_call('switch', pct <= 0 ? 'turn_off' : 'turn_on', entity)
+      elsif args[1].to_s.strip.empty? && !color.empty?
+        # Color-only change from the Savant color wheel: keep current brightness.
+        service_call('light', 'turn_on', entity, color)
       elsif pct <= 0
         service_call('light', 'turn_off', entity)
       else
-        service_call('light', 'turn_on', entity, { brightness_pct: pct })
+        data = { brightness_pct: pct }
+        data.merge!(color)
+        service_call('light', 'turn_on', entity, data)
       end
 
     when 'fan_set'
@@ -1737,6 +1746,65 @@ def ensure_ha_subscribed(entity_ids)
     ONOFF_DOMAINS.include?(domain) && entity.to_s.include?('.') ? domain : fallback
   end
 
+  # Savant color arguments (from GE Pro / Savant Smart Bulb style entities):
+  #   [bleColorRed, bleColorGreen, bleColorBlue, bleColorWhite, kelvin, Curve]
+  # Plain dimmers send them empty -> brightness only.
+  def color_service_data(entity, cargs)
+    cargs = Array(cargs).map { |v| v.to_s.strip }
+    r, g, b, w, k, curve = cargs
+    return {} if [r, g, b, w, k, curve].all? { |v| v.nil? || v.empty? }
+
+    attrs = (@entity_cache[entity] || {})['a'] || {}
+    modes = Array(attrs['supported_color_modes']).map(&:to_s)
+    kelvin = k.to_i
+    tunable = curve.to_s.downcase.include?('white') || curve.to_s.downcase.include?('warm')
+
+    if (tunable || [r, g, b].all? { |v| v.nil? || v.empty? }) && kelvin.positive? &&
+       (modes.include?('color_temp') || modes.include?('rgbww'))
+      lo = (attrs['min_color_temp_kelvin'] || 2000).to_i
+      hi = (attrs['max_color_temp_kelvin'] || 6500).to_i
+      return { color_temp_kelvin: kelvin.clamp(lo, hi) }
+    end
+
+    return {} if [r, g, b].any? { |v| v.nil? || v.empty? }
+
+    rgb = [r, g, b].map { |v| v.to_i.clamp(0, 255) }
+    wv = w.to_s.empty? ? 0 : w.to_i.clamp(0, 255)
+    if modes.include?('rgbw')
+      { rgbw_color: rgb + [wv] }
+    elsif modes.include?('rgbww')
+      { rgbww_color: rgb + [wv, 0] }
+    elsif (modes & %w[rgb hs xy]).any?
+      { rgb_color: rgb }
+    elsif kelvin.positive? && modes.include?('color_temp')
+      { color_temp_kelvin: kelvin }
+    else
+      {}
+    end
+  end
+
+  def color_capable?(attrs)
+    (Array(attrs['supported_color_modes']).map(&:to_s) & %w[hs rgb rgbw rgbww xy color_temp]).any?
+  end
+
+  # Savant host ColorStates format (read from a real GE Pro load):
+  #   RRR,GGG,BBB,WWW,LVL,100|KKKK,LVL,100|Curve
+  def savant_color_string(state, attrs)
+    on = state.to_s.downcase == 'on'
+    lvl = on && attrs['brightness'] ? ((attrs['brightness'].to_f / 255.0) * 100).round : 0
+    lvl = 1 if on && lvl.zero? && attrs['brightness'].to_i.positive?
+    rgbw = attrs['rgbw_color'] || attrs['rgbww_color']
+    rgb = rgbw ? rgbw[0, 3] : (attrs['rgb_color'] || [255, 255, 255])
+    w = rgbw ? rgbw[3].to_i : 0
+    mode = attrs['color_mode'].to_s
+    kelvin = attrs['color_temp_kelvin'].to_i
+    curve = mode == 'color_temp' ? 'Tunable White' : 'Infinite Color'
+    r, g, b = Array(rgb).map(&:to_i)
+    format('%03d,%03d,%03d,%03d,%03d,100|%04d,%03d,100|%s', r, g, b, w, lvl, kelvin, lvl, curve)
+  rescue StandardError
+    nil
+  end
+
   def service_call(domain, service, entity, service_data = nil)
     return if entity.to_s.strip.empty?
 
@@ -1923,6 +1991,12 @@ def ensure_ha_subscribed(entity_ids)
         v = 0 if v.nil? && off_like && LEVEL_KEYS.include?(k)
         client.send_update(entity_id, k, v) unless v.nil?
       end
+    end
+
+    # Native Savant color tiles (GE Pro / Savant Smart Bulb entities) read this.
+    if entity_id.start_with?('light.') && color_capable?(attrs)
+      cs = savant_color_string(state, attrs)
+      client.send_update(entity_id, 'color', cs) if cs
     end
 
     # Safety net: even if a profile's state_filter didn't explicitly request a
