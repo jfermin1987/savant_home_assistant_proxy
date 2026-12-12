@@ -6,9 +6,10 @@
            alias="Home Assistant"
            device_class="Lighting_controller"
            minimum_component_engine_version="0"
-           rpm_xml_version="4.8">
+           rpm_xml_version="4.9">
 
   <notes>
+    4.9 : Native Savant color: entities 'GE Pro' and 'Savant Smart Bulb' (color wheel / Tunable White), DimmerSet with RGBW + kelvin + Curve, ColorStates feedback. Requires add-on 1.1.84.
     4.8 : Ezlo-style RAW entity ID map in System State; removes decorated catalog values from TrackEntity paths.
     4.7 : Discovery only on fresh Savant host/profile connection; no periodic polling. Manual RefreshEntityCatalog action included.
     4.6 : Persistent numeric HA IDs + Ezlo-style System State entity registry (001-899).
@@ -977,6 +978,17 @@
         <append_data_to_state_names state="EntityID" />
       </status_message>
 
+      <status_message name="ColorStates">
+        <data type="character" terminator="_color===" terminator_type="character">
+          <update state="EntityID" type="string" />
+        </data>
+        <data type="character" terminator_type="end_of_data">
+          <update state="CurrentColor" type="string" />
+          <update state="CurrentBleColor" type="string" />
+        </data>
+        <append_data_to_state_names state="EntityID" />
+      </status_message>
+
       <status_message name="Brightness">
         <data type="character" terminator="_brightness===" terminator_type="character">
           <update state="EntityID" type="string" />
@@ -1196,6 +1208,12 @@
         <action_argument name="DimmerLevel" note="Select the Dimmer Level 0 - 100"/>
         <action_argument name="DelayTime" note="not used"/>
         <action_argument name="FadeTime" note="not used"/>
+        <action_argument name="bleColorRed" note="Enter the Desired Value (0-255)"/>
+        <action_argument name="bleColorGreen" note="Enter the Desired Value (0-255)"/>
+        <action_argument name="bleColorBlue" note="Enter the Desired Value (0-255)"/>
+        <action_argument name="bleColorWhite" note="Enter the Desired Value (0-255)"/>
+        <action_argument name="kelvin" note="Enter the Desired Value (2200-6000)"/>
+        <action_argument name="Curve" note="Infinite Color, Tunable White, Warm Glow..."/>
         <command_interface interface="ip">
           <command response_required="no">
             <parameter_list>
@@ -1203,6 +1221,18 @@
               <parameter parameter_data_type="character" action_argument="Address1"/>
               <parameter parameter_data_type="character">,</parameter>
               <parameter parameter_data_type="character" action_argument="DimmerLevel"/>
+              <parameter parameter_data_type="character">,</parameter>
+              <parameter parameter_data_type="character" action_argument="bleColorRed"/>
+              <parameter parameter_data_type="character">,</parameter>
+              <parameter parameter_data_type="character" action_argument="bleColorGreen"/>
+              <parameter parameter_data_type="character">,</parameter>
+              <parameter parameter_data_type="character" action_argument="bleColorBlue"/>
+              <parameter parameter_data_type="character">,</parameter>
+              <parameter parameter_data_type="character" action_argument="bleColorWhite"/>
+              <parameter parameter_data_type="character">,</parameter>
+              <parameter parameter_data_type="character" action_argument="kelvin"/>
+              <parameter parameter_data_type="character">,</parameter>
+              <parameter parameter_data_type="character" action_argument="Curve"/>
             </parameter_list>
             <delay ms_delay="10"/>
           </command>
@@ -1252,6 +1282,94 @@
             <unique_identifier address_component="1" name="Address1" format="%s"/>
           </valueSource>
         </slider_representation>
+        <query_status_with_action name="TrackEntity" period_ms="60000">
+          <with_arg name="Address1" address_component="1" format="%s" />
+        </query_status_with_action>
+      </entity>
+
+      <entity name="GE Pro" address_components="1">
+        <slider_representation>
+          <press_action name="DimmerSet"/>
+          <valueSource name="CurrentColor">
+            <unique_identifier address_component="1" name="Address1" format="%s"/>
+          </valueSource>
+        </slider_representation>
+        <group_representation>
+          <push_button_representation>
+            <release_action name="DimmerSet"><argument name="DimmerLevel" value="0"/></release_action>
+            <osd_press_action name="DimmerSet"><argument name="DimmerLevel" value="0"/></osd_press_action>
+          </push_button_representation>
+          <push_button_representation>
+            <release_action name="DimmerSet"><argument name="DimmerLevel" value="20"/></release_action>
+            <osd_press_action name="DimmerSet"><argument name="DimmerLevel" value="20"/></osd_press_action>
+          </push_button_representation>
+          <push_button_representation>
+            <release_action name="DimmerSet"><argument name="DimmerLevel" value="40"/></release_action>
+            <osd_press_action name="DimmerSet"><argument name="DimmerLevel" value="40"/></osd_press_action>
+          </push_button_representation>
+          <push_button_representation>
+            <release_action name="DimmerSet"><argument name="DimmerLevel" value="60"/></release_action>
+            <osd_press_action name="DimmerSet"><argument name="DimmerLevel" value="60"/></osd_press_action>
+          </push_button_representation>
+          <push_button_representation>
+            <release_action name="DimmerSet"><argument name="DimmerLevel" value="80"/></release_action>
+            <osd_press_action name="DimmerSet"><argument name="DimmerLevel" value="80"/></osd_press_action>
+          </push_button_representation>
+          <push_button_representation>
+            <release_action name="DimmerSet"><argument name="DimmerLevel" value="100"/></release_action>
+            <osd_press_action name="DimmerSet"><argument name="DimmerLevel" value="100"/></osd_press_action>
+          </push_button_representation>
+        </group_representation>
+        <toggle_button_representation>
+          <release_action name="DimmerSet"><argument name="DimmerLevel" value="100"/></release_action>
+          <toggle_action name="DimmerSet"><argument name="DimmerLevel" value="0"/></toggle_action>
+          <osd_press_action name="DimmerSet"><argument name="DimmerLevel" value="100"/></osd_press_action>
+          <osd_hold_action name="DimmerSet"><argument name="DimmerLevel" value="0"/></osd_hold_action>
+        </toggle_button_representation>
+        <query_status_with_action name="TrackEntity" period_ms="60000">
+          <with_arg name="Address1" address_component="1" format="%s" />
+        </query_status_with_action>
+      </entity>
+
+      <entity name="Savant Smart Bulb" address_components="1">
+        <slider_representation>
+          <press_action name="DimmerSet"/>
+          <valueSource name="CurrentBleColor">
+            <unique_identifier address_component="1" name="Address1" format="%s"/>
+          </valueSource>
+        </slider_representation>
+        <group_representation>
+          <push_button_representation>
+            <release_action name="DimmerSet"><argument name="DimmerLevel" value="0"/></release_action>
+            <osd_press_action name="DimmerSet"><argument name="DimmerLevel" value="0"/></osd_press_action>
+          </push_button_representation>
+          <push_button_representation>
+            <release_action name="DimmerSet"><argument name="DimmerLevel" value="20"/></release_action>
+            <osd_press_action name="DimmerSet"><argument name="DimmerLevel" value="20"/></osd_press_action>
+          </push_button_representation>
+          <push_button_representation>
+            <release_action name="DimmerSet"><argument name="DimmerLevel" value="40"/></release_action>
+            <osd_press_action name="DimmerSet"><argument name="DimmerLevel" value="40"/></osd_press_action>
+          </push_button_representation>
+          <push_button_representation>
+            <release_action name="DimmerSet"><argument name="DimmerLevel" value="60"/></release_action>
+            <osd_press_action name="DimmerSet"><argument name="DimmerLevel" value="60"/></osd_press_action>
+          </push_button_representation>
+          <push_button_representation>
+            <release_action name="DimmerSet"><argument name="DimmerLevel" value="80"/></release_action>
+            <osd_press_action name="DimmerSet"><argument name="DimmerLevel" value="80"/></osd_press_action>
+          </push_button_representation>
+          <push_button_representation>
+            <release_action name="DimmerSet"><argument name="DimmerLevel" value="100"/></release_action>
+            <osd_press_action name="DimmerSet"><argument name="DimmerLevel" value="100"/></osd_press_action>
+          </push_button_representation>
+        </group_representation>
+        <toggle_button_representation>
+          <release_action name="DimmerSet"><argument name="DimmerLevel" value="100"/></release_action>
+          <toggle_action name="DimmerSet"><argument name="DimmerLevel" value="0"/></toggle_action>
+          <osd_press_action name="DimmerSet"><argument name="DimmerLevel" value="100"/></osd_press_action>
+          <osd_hold_action name="DimmerSet"><argument name="DimmerLevel" value="0"/></osd_hold_action>
+        </toggle_button_representation>
         <query_status_with_action name="TrackEntity" period_ms="60000">
           <with_arg name="Address1" address_component="1" format="%s" />
         </query_status_with_action>
