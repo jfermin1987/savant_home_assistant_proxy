@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# v1.1.93 'acb,' prefix for AH Savant Color Bridge (no subscribe, quiet connect logs)
 # v1.1.92 skip the profile's level-only DimmerSet right after the Color Bridge's color command
 # v1.1.91 ignore ERROR-INVALID echoes from the Savant host (no processing, no spurious subscriptions)
 # v1.1.90 color via AH Savant Color Bridge (host log watcher); raw logging back to debug
@@ -1134,12 +1135,15 @@ class SavantConn < EM::Connection
     rescue StandardError
       ['unknown', 0]
     end
-    log(:info, :client_connected, peer, @client_key)
+    @peer = peer
+    # Logged at :info on the first real Savant line (see handle_line); the AH
+    # Savant Color Bridge opens one short connection per color change.
+    log(:debug, :client_connected, peer, @client_key)
     @proxy.register_client(self)
   end
 
   def unbind
-    log(:info, :client_disconnected, (@profile_id || @client_key))
+    log(@color_bridge || !@announced ? :debug : :info, :client_disconnected, (@profile_id || @client_key))
     @proxy.unregister_client(self)
   end
 
@@ -1251,6 +1255,19 @@ class SavantConn < EM::Connection
     return if line.start_with?('ERROR')
 
     log(:debug, :savant_raw_cmd, @client_key, line)
+
+    # AH Savant Color Bridge (host log watcher): "acb,<cmd>,<args...>"
+    if line.start_with?('acb,')
+      @color_bridge = true
+      parts = line.split(',')
+      @proxy.handle_action(parts[1], parts[2..])
+      return
+    end
+
+    unless @announced
+      @announced = true
+      log(:info, :client_connected, @peer, @client_key)
+    end
     parts = line.split(',')
     pid = nil
     if parts[0] =~ /^[0-9a-f]{8}$/i && parts.length >= 2
