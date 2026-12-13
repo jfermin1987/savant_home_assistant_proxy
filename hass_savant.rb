@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# v1.1.86 separate color/blecolor feedback; tolerate diagnostic ;Name=value tail
 # v1.1.85 raw log of lighting commands (color diagnostics)
 # v1.1.84 native Savant color: dimmer_set accepts R,G,B,W,kelvin,Curve (GE Pro / Savant Smart Bulb entities);
 #         color feedback as <id>_color===RRR,GGG,BBB,WWW,LVL,100|KKKK,LVL,100|Curve
@@ -1236,7 +1237,7 @@ class SavantConn < EM::Connection
 
   def handle_line(line)
     # v1.1.85 diagnostic: raw lighting commands, to see exactly what Savant sends.
-    log(:info, :savant_raw_cmd, line) if line.include?('dimmer_') || line.include?('color')
+    log(:info, :savant_raw_cmd, line) if line.include?('dimmer_') || line.include?('color') || line.start_with?('ERROR')
     parts = line.split(',')
     pid = nil
     if parts[0] =~ /^[0-9a-f]{8}$/i && parts.length >= 2
@@ -1753,7 +1754,7 @@ def ensure_ha_subscribed(entity_ids)
   #   [bleColorRed, bleColorGreen, bleColorBlue, bleColorWhite, kelvin, Curve]
   # Plain dimmers send them empty -> brightness only.
   def color_service_data(entity, cargs)
-    cargs = Array(cargs).map { |v| v.to_s.strip }
+    cargs = Array(cargs).map { |v| v.to_s.split(';').first.to_s.strip }
     r, g, b, w, k, curve = cargs
     return {} if [r, g, b, w, k, curve].all? { |v| v.nil? || v.empty? }
 
@@ -1999,7 +2000,10 @@ def ensure_ha_subscribed(entity_ids)
     # Native Savant color tiles (GE Pro / Savant Smart Bulb entities) read this.
     if entity_id.start_with?('light.') && color_capable?(attrs)
       cs = savant_color_string(state, attrs)
-      client.send_update(entity_id, 'color', cs) if cs
+      if cs
+        client.send_update(entity_id, 'color', cs)
+        client.send_update(entity_id, 'blecolor', cs)
+      end
     end
 
     # Safety net: even if a profile's state_filter didn't explicitly request a

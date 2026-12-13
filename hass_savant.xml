@@ -6,9 +6,10 @@
            alias="Home Assistant"
            device_class="Lighting_controller"
            minimum_component_engine_version="0"
-           rpm_xml_version="4.9">
+           rpm_xml_version="4.10">
 
   <notes>
+    4.10 : Color diagnostics: extra candidate DimmerSet arguments appended as name=value; separate color/blecolor feedback lines.
     4.9 : Native Savant color: entities 'GE Pro' and 'Savant Smart Bulb' (color wheel / Tunable White), DimmerSet with RGBW + kelvin + Curve, ColorStates feedback. Requires add-on 1.1.84.
     4.8 : Ezlo-style RAW entity ID map in System State; removes decorated catalog values from TrackEntity paths.
     4.7 : Discovery only on fresh Savant host/profile connection; no periodic polling. Manual RefreshEntityCatalog action included.
@@ -984,6 +985,15 @@
         </data>
         <data type="character" terminator_type="end_of_data">
           <update state="CurrentColor" type="string" />
+        </data>
+        <append_data_to_state_names state="EntityID" />
+      </status_message>
+
+      <status_message name="BleColorStates">
+        <data type="character" terminator="_blecolor===" terminator_type="character">
+          <update state="EntityID" type="string" />
+        </data>
+        <data type="character" terminator_type="end_of_data">
           <update state="CurrentBleColor" type="string" />
         </data>
         <append_data_to_state_names state="EntityID" />
@@ -1214,6 +1224,30 @@
         <action_argument name="bleColorWhite" note="Enter the Desired Value (0-255)"/>
         <action_argument name="kelvin" note="Enter the Desired Value (2200-6000)"/>
         <action_argument name="Curve" note="Infinite Color, Tunable White, Warm Glow..."/>
+        <action_argument name="Red" note="diagnostic"/>
+        <action_argument name="Green" note="diagnostic"/>
+        <action_argument name="Blue" note="diagnostic"/>
+        <action_argument name="White" note="diagnostic"/>
+        <action_argument name="ColorRed" note="diagnostic"/>
+        <action_argument name="ColorGreen" note="diagnostic"/>
+        <action_argument name="ColorBlue" note="diagnostic"/>
+        <action_argument name="ColorWhite" note="diagnostic"/>
+        <action_argument name="Kelvin" note="diagnostic"/>
+        <action_argument name="ColorTemperature" note="diagnostic"/>
+        <action_argument name="Temperature" note="diagnostic"/>
+        <action_argument name="Hue" note="diagnostic"/>
+        <action_argument name="Saturation" note="diagnostic"/>
+        <action_argument name="Color" note="diagnostic"/>
+        <action_argument name="RGB" note="diagnostic"/>
+        <action_argument name="RGBW" note="diagnostic"/>
+        <action_argument name="Brightness" note="diagnostic"/>
+        <action_argument name="Level" note="diagnostic"/>
+        <action_argument name="ColorValue" note="diagnostic"/>
+        <action_argument name="LightColor" note="diagnostic"/>
+        <action_argument name="BleColor" note="diagnostic"/>
+        <action_argument name="CurrentColor" note="diagnostic"/>
+        <action_argument name="CurrentBleColor" note="diagnostic"/>
+        <action_argument name="Value" note="diagnostic"/>
         <command_interface interface="ip">
           <command response_required="no">
             <parameter_list>
@@ -1233,6 +1267,54 @@
               <parameter parameter_data_type="character" action_argument="kelvin"/>
               <parameter parameter_data_type="character">,</parameter>
               <parameter parameter_data_type="character" action_argument="Curve"/>
+              <parameter parameter_data_type="character">;Red=</parameter>
+              <parameter parameter_data_type="character" action_argument="Red"/>
+              <parameter parameter_data_type="character">;Green=</parameter>
+              <parameter parameter_data_type="character" action_argument="Green"/>
+              <parameter parameter_data_type="character">;Blue=</parameter>
+              <parameter parameter_data_type="character" action_argument="Blue"/>
+              <parameter parameter_data_type="character">;White=</parameter>
+              <parameter parameter_data_type="character" action_argument="White"/>
+              <parameter parameter_data_type="character">;ColorRed=</parameter>
+              <parameter parameter_data_type="character" action_argument="ColorRed"/>
+              <parameter parameter_data_type="character">;ColorGreen=</parameter>
+              <parameter parameter_data_type="character" action_argument="ColorGreen"/>
+              <parameter parameter_data_type="character">;ColorBlue=</parameter>
+              <parameter parameter_data_type="character" action_argument="ColorBlue"/>
+              <parameter parameter_data_type="character">;ColorWhite=</parameter>
+              <parameter parameter_data_type="character" action_argument="ColorWhite"/>
+              <parameter parameter_data_type="character">;Kelvin=</parameter>
+              <parameter parameter_data_type="character" action_argument="Kelvin"/>
+              <parameter parameter_data_type="character">;ColorTemperature=</parameter>
+              <parameter parameter_data_type="character" action_argument="ColorTemperature"/>
+              <parameter parameter_data_type="character">;Temperature=</parameter>
+              <parameter parameter_data_type="character" action_argument="Temperature"/>
+              <parameter parameter_data_type="character">;Hue=</parameter>
+              <parameter parameter_data_type="character" action_argument="Hue"/>
+              <parameter parameter_data_type="character">;Saturation=</parameter>
+              <parameter parameter_data_type="character" action_argument="Saturation"/>
+              <parameter parameter_data_type="character">;Color=</parameter>
+              <parameter parameter_data_type="character" action_argument="Color"/>
+              <parameter parameter_data_type="character">;RGB=</parameter>
+              <parameter parameter_data_type="character" action_argument="RGB"/>
+              <parameter parameter_data_type="character">;RGBW=</parameter>
+              <parameter parameter_data_type="character" action_argument="RGBW"/>
+              <parameter parameter_data_type="character">;Brightness=</parameter>
+              <parameter parameter_data_type="character" action_argument="Brightness"/>
+              <parameter parameter_data_type="character">;Level=</parameter>
+              <parameter parameter_data_type="character" action_argument="Level"/>
+              <parameter parameter_data_type="character">;ColorValue=</parameter>
+              <parameter parameter_data_type="character" action_argument="ColorValue"/>
+              <parameter parameter_data_type="character">;LightColor=</parameter>
+              <parameter parameter_data_type="character" action_argument="LightColor"/>
+              <parameter parameter_data_type="character">;BleColor=</parameter>
+              <parameter parameter_data_type="character" action_argument="BleColor"/>
+              <parameter parameter_data_type="character">;CurrentColor=</parameter>
+              <parameter parameter_data_type="character" action_argument="CurrentColor"/>
+              <parameter parameter_data_type="character">;CurrentBleColor=</parameter>
+              <parameter parameter_data_type="character" action_argument="CurrentBleColor"/>
+              <parameter parameter_data_type="character">;Value=</parameter>
+              <parameter parameter_data_type="character" action_argument="Value"/>
             </parameter_list>
             <delay ms_delay="10"/>
           </command>
