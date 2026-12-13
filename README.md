@@ -6,8 +6,15 @@ state from **Home Assistant**. The add-on runs a small Ruby proxy
 Assistant WebSocket API on the other. The matching Savant blueprint profile is
 `hass_savant.xml`.
 
-- **Add-on version:** 1.1.83
-- **Savant profile version:** 4.8
+- **Add-on version:** 1.1.93
+- **Savant profile version:** 4.17
+- **AH Savant Color Bridge (optional, runs on the Savant host):** 1.1 — see [`savant_color_bridge/`](savant_color_bridge/README.md)
+
+> **1.1.93 / profile 4.17: native Savant color control for HA lights.** HA
+> `light.*` entities configured as **Savant Smart Bulb** show the Savant color
+> wheel and tunable-white controls. Color changes reach Home Assistant through
+> the small **AH Savant Color Bridge** installed on the Savant host. See
+> [What's New §7](#7-native-savant-color-control-for-ha-lights-v1184v1193--profile-417).
 
 > **1.1.83 — ID persistence fix.** The numeric-ID registry is now stored in the
 > add-on's persistent `/data/savant_entity_ids.json`, mirrored to the HA config
@@ -212,6 +219,62 @@ before, a Savant Switch tile sent `switch.turn_on` to a `light.*` entity and
 Home Assistant ignored it. No profile or data-table change is needed.
 Thanks to @usernameusername254 for reporting and testing this (issue #1).
 
+
+### 7. Native Savant color control for HA lights (v1.1.84–v1.1.93 · profile 4.17)
+
+Home Assistant `light.*` entities with color or color-temperature support can
+now be controlled from the **native Savant color wheel**, with color, tunable
+white and brightness, the same way as Savant's own BLE bulbs.
+
+**How it works**
+
+| Direction | Path |
+|---|---|
+| HA → Savant (feedback) | The add-on sends `<id>_color===` / `<id>_blecolor===` in the Savant host format `RRR,GGG,BBB,WWW,LVL,100\|KKKK,LVL,100\|Curve`. The profile stores it in `CurrentColor_<id>` / `CurrentBleColor_<id>`, which drive the color wheel. |
+| Savant → HA (brightness / on-off) | Unchanged: `DimmerSet` → `dimmer_set,<id>,<level>`. |
+| Savant → HA (color) | The Savant app sends the color as a **dictionary** (`bleColor = {red, green, blue, white, kelvin}`), which a third-party profile cannot serialize into its command. The **AH Savant Color Bridge** on the host reads it from the macOS log and forwards it to the add-on as `acb,dimmer_set,<id>,<level>,<r>,<g>,<b>,<w>,<kelvin>,<curve>`. |
+
+The add-on maps the color to the bulb's `supported_color_modes`:
+
+- `rgbw` → `rgbw_color`
+- `rgbww` → `rgbww_color`
+- `rgb` / `hs` / `xy` → `rgb_color`
+- **Tunable White** curve, or a kelvin value with no RGB → `color_temp_kelvin`, clamped to the bulb's min/max range
+
+**Setup**
+
+1. Update the add-on to **1.1.93+** and load profile **4.17+** in Blueprint.
+2. In **Lighting Settings**, set color-capable HA lights to **Entity = `Savant Smart Bulb`**,
+   with Address1 = the numeric HA ID. Keep plain dimmers as **Dimmer Group**.
+   The GE Pro entity is also present, but the Savant app shows no color controls
+   for it on third-party loads.
+3. **Upload** and restart the host.
+4. Install the bridge on the Savant host:
+   ```bash
+   bash savant_color_bridge/install.sh <HOME_ASSISTANT_IP> <COMPONENT_NAME>
+   ```
+   Full steps, Blueprint details and troubleshooting:
+   [`savant_color_bridge/README.md`](savant_color_bridge/README.md).
+
+Without the bridge everything else keeps working: on/off, dimming, and color
+feedback into Savant. Only color changes made from the Savant app will not reach
+Home Assistant.
+
+**Also in this release**
+
+- **No more `ERROR-INVALID` echoes (profile 4.17 / add-on 1.1.91).** The lighting
+  profile had `listen_for_third_party_service_requests` enabled. With it, the
+  host parsed every status line (`017_state===on`, `haid:...`) as a service
+  request and echoed `ERROR-INVALID: <line>` back. The proxy does not use that
+  feature, so it is now disabled. The add-on also drops any `ERROR-*` echo
+  before processing; previously those echoes reached the command handler and
+  could add spurious subscriptions.
+- **Duplicate level command suppressed (1.1.92).** A level-only `dimmer_set` that
+  arrives within 1.5 s of a color command with the same level is ignored. Some
+  cloud integrations re-applied the previous color when they received it.
+- **Quieter logs (1.1.93).** Raw Savant lines are logged at debug level only.
+  Bridge connections are not logged as Savant clients.
+
 ---
 
 ## Reliability / Production Hardening (v1.1.7+)
@@ -252,6 +315,13 @@ Override these in the add-on container environment if needed:
 
 ## Profile changelog (`hass_savant.xml`)
 
+- **4.17** — `listen_for_third_party_service_requests` set to `false` (stops the
+  host's `ERROR-INVALID` echo of every status line).
+- **4.16** — Color support for HA lights: `Savant Smart Bulb` and `GE Pro`
+  lighting entities, plus `ColorStates` / `BleColorStates` status messages
+  (`_color===` → `CurrentColor`, `_blecolor===` → `CurrentBleColor`).
+  `DimmerSet` keeps its original arguments. Color commands come from the AH
+  Savant Color Bridge. Versions 4.9–4.15 were internal test builds.
 - **4.8** — Ezlo-style **raw** entity-ID map in System State; removes decorated
   catalog values from the TrackEntity paths.
 - **4.7** — Discovery only on a fresh Savant host/profile connection; no periodic
