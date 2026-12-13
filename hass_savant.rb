@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# v1.1.92 skip the profile's level-only DimmerSet right after the Color Bridge's color command
 # v1.1.91 ignore ERROR-INVALID echoes from the Savant host (no processing, no spurious subscriptions)
 # v1.1.90 color via AH Savant Color Bridge (host log watcher); raw logging back to debug
 # v1.1.89 log every incoming Savant command (diagnostics)
@@ -1564,9 +1565,19 @@ def ensure_ha_subscribed(entity_ids)
       elsif pct <= 0
         service_call('light', 'turn_off', entity)
       else
-        data = { brightness_pct: pct }
-        data.merge!(color)
-        service_call('light', 'turn_on', entity, data)
+        @last_color_cmd ||= {}
+        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        last = @last_color_cmd[entity]
+        if color.empty? && last && (now - last[:at]) < 1.5 && last[:pct] == pct
+          # Same DimmerSet already applied with its color by the AH Savant Color
+          # Bridge; the profile's level-only copy is redundant.
+          log(:debug, :dimmer_set_dup_skipped, entity, pct)
+        else
+          data = { brightness_pct: pct }
+          data.merge!(color)
+          @last_color_cmd[entity] = { at: now, pct: pct } unless color.empty?
+          service_call('light', 'turn_on', entity, data)
+        end
       end
 
     when 'color_dist'
