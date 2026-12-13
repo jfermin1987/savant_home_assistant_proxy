@@ -1,6 +1,9 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# v1.1.91 ignore ERROR-INVALID echoes from the Savant host (no processing, no spurious subscriptions)
+# v1.1.90 color via AH Savant Color Bridge (host log watcher); raw logging back to debug
+# v1.1.89 log every incoming Savant command (diagnostics)
 # v1.1.88 single bleColor argument (svc name) parsed into HA color
 # v1.1.87 Distribution (color_dist) action + raw log of dim_up/dim_down/light_show
 # v1.1.86 separate color/blecolor feedback; tolerate diagnostic ;Name=value tail
@@ -1239,7 +1242,14 @@ class SavantConn < EM::Connection
 
   def handle_line(line)
     # v1.1.85 diagnostic: raw lighting commands, to see exactly what Savant sends.
-    log(:info, :savant_raw_cmd, line) if line.include?('dimmer_') || line.include?('color') || line.start_with?('dim_') || line.start_with?('light_show') || line.start_with?('ERROR')
+    # Raw Savant lines (debug level only).
+    # Savant host echoes "ERROR-INVALID: <line>" when a profile has
+    # listen_for_third_party_service_requests enabled. Those are never commands:
+    # drop them before they reach handle_action (they used to trigger spurious
+    # subscribe/handle_action calls with garbage arguments).
+    return if line.start_with?('ERROR')
+
+    log(:debug, :savant_raw_cmd, @client_key, line)
     parts = line.split(',')
     pid = nil
     if parts[0] =~ /^[0-9a-f]{8}$/i && parts.length >= 2
