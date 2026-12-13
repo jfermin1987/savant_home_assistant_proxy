@@ -48,14 +48,21 @@ color wheel shows the real color.
 
 ## Installation on the Savant host
 
-### 1. Copy the files to the host
+### 1. Get the folder and copy it to the host
 
-From your Mac, copy the `savant_color_bridge` folder (or its zip) to the host.
-Replace the IP with your host's:
+The bridge is installed from the `savant_color_bridge` **folder**, not from a zip.
+
+1. On your Mac, download the repository: on GitHub, click **Code › Download ZIP**.
+   Safari unzips it automatically to `~/Downloads/savant_home_assistant_update-main/`.
+   If it doesn't, double-click the zip.
+2. From a terminal **on your Mac** (not on the host), copy the folder to the
+   host. Replace `<HOST_IP>` with your host's IP:
 
 ```bash
-scp -r savant_color_bridge RPM@<HOST_IP>:/tmp/
+scp -r ~/Downloads/savant_home_assistant_update-main/savant_color_bridge RPM@<HOST_IP>:/tmp/
 ```
+
+> Run `scp` in a Mac terminal, not inside an SSH session on the host.
 
 ### 2. Install
 
