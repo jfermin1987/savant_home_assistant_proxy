@@ -1,6 +1,8 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# v1.1.88 single bleColor argument (svc name) parsed into HA color
+# v1.1.87 Distribution (color_dist) action + raw log of dim_up/dim_down/light_show
 # v1.1.86 separate color/blecolor feedback; tolerate diagnostic ;Name=value tail
 # v1.1.85 raw log of lighting commands (color diagnostics)
 # v1.1.84 native Savant color: dimmer_set accepts R,G,B,W,kelvin,Curve (GE Pro / Savant Smart Bulb entities);
@@ -1237,7 +1239,7 @@ class SavantConn < EM::Connection
 
   def handle_line(line)
     # v1.1.85 diagnostic: raw lighting commands, to see exactly what Savant sends.
-    log(:info, :savant_raw_cmd, line) if line.include?('dimmer_') || line.include?('color') || line.start_with?('ERROR')
+    log(:info, :savant_raw_cmd, line) if line.include?('dimmer_') || line.include?('color') || line.start_with?('dim_') || line.start_with?('light_show') || line.start_with?('ERROR')
     parts = line.split(',')
     pid = nil
     if parts[0] =~ /^[0-9a-f]{8}$/i && parts.length >= 2
@@ -1540,6 +1542,9 @@ def ensure_ha_subscribed(entity_ids)
       pct = [[(args[1] || '0').to_f, 0].max, 100].min
 
       color = entity.to_s.start_with?('light.') ? color_service_data(entity, args[2..7]) : {}
+      if color.empty? && entity.to_s.start_with?('light.')
+        color = ble_color_data(entity, args[2..].to_a.join(','))
+      end
 
       if entity.to_s.start_with?('switch.')
         service_call('switch', pct <= 0 ? 'turn_off' : 'turn_on', entity)
@@ -1552,6 +1557,21 @@ def ensure_ha_subscribed(entity_ids)
         data = { brightness_pct: pct }
         data.merge!(color)
         service_call('light', 'turn_on', entity, data)
+      end
+
+    when 'color_dist'
+      # Native-style Distribution action: color_dist,<id>,DimmerLevel=..,FadeTime=..,..,bleColorRed=..
+      kv = args[1..].to_a.each_with_object({}) { |a, h| k, v = a.to_s.split('=', 2); h[k] = v.to_s.strip }
+      cargs = [kv['bleColorRed'], kv['bleColorGreen'], kv['bleColorBlue'], kv['bleColorWhite'], kv['kelvin'], kv['Curve']]
+      color = color_service_data(args[0], cargs)
+      color = ble_color_data(args[0], args[1..].to_a.join(',').sub(/.*;bleColor=/, 'bleColor=')) if color.empty?
+      lvl = kv['DimmerLevel'].to_s
+      data = color.dup
+      data[:brightness_pct] = lvl.to_f.clamp(0, 100) unless lvl.empty?
+      if !lvl.empty? && lvl.to_f <= 0
+        service_call('light', 'turn_off', args[0])
+      elsif !data.empty?
+        service_call('light', 'turn_on', args[0], data)
       end
 
     when 'fan_set'
@@ -1785,6 +1805,31 @@ def ensure_ha_subscribed(entity_ids)
     else
       {}
     end
+  end
+
+  # Savant svc sends the whole color in one 'bleColor' argument. Format not yet
+  # confirmed: accept "R,G,B,W[,...]" / "R G B W" / "#RRGGBB" / the ColorStates
+  # "RRR,GGG,BBB,WWW,LVL,100|KKKK,..|Curve" string.
+  def ble_color_data(entity, tail)
+    m = tail.to_s.match(/bleColor=([^;]*)/)
+    return {} unless m
+
+    v = m[1].to_s.strip
+    return {} if v.empty?
+
+    log(:info, :savant_blecolor, v)
+    if (hx = v.match(/#?\b([0-9a-fA-F]{6})\b/)) && v !~ /,/
+      rgb = hx[1].scan(/../).map { |c| c.to_i(16) }
+      return color_service_data(entity, rgb.map(&:to_s) + ['0', '', 'Infinite Color'])
+    end
+    parts = v.split('|')
+    nums = parts[0].to_s.scan(/\d+/).map(&:to_i)
+    kel = parts[1].to_s.scan(/\d+/).first.to_s
+    curve = parts[2].to_s
+    return {} if nums.length < 3
+
+    rgbw = (nums[0, 4] + [0, 0, 0, 0])[0, 4].map(&:to_s)
+    color_service_data(entity, rgbw + [kel, curve])
   end
 
   def color_capable?(attrs)

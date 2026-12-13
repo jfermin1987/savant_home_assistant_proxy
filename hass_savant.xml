@@ -6,9 +6,11 @@
            alias="Home Assistant"
            device_class="Lighting_controller"
            minimum_component_engine_version="0"
-           rpm_xml_version="4.10">
+           rpm_xml_version="4.12">
 
   <notes>
+    4.12 : Adds single 'bleColor' argument (name used by Savant svc) to DimmerSet and Distribution, plus naturalLight/intensity candidates.
+    4.11 : Adds Distribution, DimUp, DimDown, LightShow lighting actions (native host names) to capture color sent outside DimmerSet.
     4.10 : Color diagnostics: extra candidate DimmerSet arguments appended as name=value; separate color/blecolor feedback lines.
     4.9 : Native Savant color: entities 'GE Pro' and 'Savant Smart Bulb' (color wheel / Tunable White), DimmerSet with RGBW + kelvin + Curve, ColorStates feedback. Requires add-on 1.1.84.
     4.8 : Ezlo-style RAW entity ID map in System State; removes decorated catalog values from TrackEntity paths.
@@ -1248,6 +1250,12 @@
         <action_argument name="CurrentColor" note="diagnostic"/>
         <action_argument name="CurrentBleColor" note="diagnostic"/>
         <action_argument name="Value" note="diagnostic"/>
+        <action_argument name="bleColor" note="diagnostic"/>
+        <action_argument name="color" note="diagnostic"/>
+        <action_argument name="intensity" note="diagnostic"/>
+        <action_argument name="naturalLightCurveData" note="diagnostic"/>
+        <action_argument name="useNaturalLightCurveColor" note="diagnostic"/>
+        <action_argument name="activeCurve" note="diagnostic"/>
         <command_interface interface="ip">
           <command response_required="no">
             <parameter_list>
@@ -1315,6 +1323,147 @@
               <parameter parameter_data_type="character" action_argument="CurrentBleColor"/>
               <parameter parameter_data_type="character">;Value=</parameter>
               <parameter parameter_data_type="character" action_argument="Value"/>
+              <parameter parameter_data_type="character">;bleColor=</parameter>
+              <parameter parameter_data_type="character" action_argument="bleColor"/>
+              <parameter parameter_data_type="character">;color=</parameter>
+              <parameter parameter_data_type="character" action_argument="color"/>
+              <parameter parameter_data_type="character">;intensity=</parameter>
+              <parameter parameter_data_type="character" action_argument="intensity"/>
+              <parameter parameter_data_type="character">;naturalLightCurveData=</parameter>
+              <parameter parameter_data_type="character" action_argument="naturalLightCurveData"/>
+              <parameter parameter_data_type="character">;useNaturalLightCurveColor=</parameter>
+              <parameter parameter_data_type="character" action_argument="useNaturalLightCurveColor"/>
+              <parameter parameter_data_type="character">;activeCurve=</parameter>
+              <parameter parameter_data_type="character" action_argument="activeCurve"/>
+            </parameter_list>
+            <delay ms_delay="10"/>
+          </command>
+        </command_interface>
+      </action>
+
+      <action name="Distribution">
+        <action_argument name="Address1" note=""/>
+        <action_argument name="Address2" note=""/>
+        <action_argument name="Address3" note=""/>
+        <action_argument name="Address4" note=""/>
+        <action_argument name="Address5" note=""/>
+        <action_argument name="Address6" note=""/>
+        <action_argument name="DimmerLevel" note=""/>
+        <action_argument name="FadeTime" note=""/>
+        <action_argument name="DelayTime" note=""/>
+        <action_argument name="bleColorRed" note=""/>
+        <action_argument name="bleColorGreen" note=""/>
+        <action_argument name="bleColorBlue" note=""/>
+        <action_argument name="bleColorWhite" note=""/>
+        <action_argument name="kelvin" note=""/>
+        <action_argument name="Curve" note=""/>
+        <action_argument name="bleColor" note=""/>
+        <command_interface interface="ip">
+          <command response_required="no">
+            <parameter_list>
+              <parameter parameter_data_type="character">color_dist,</parameter>
+              <parameter parameter_data_type="character" action_argument="Address1"/>
+              <parameter parameter_data_type="character">,DimmerLevel=</parameter>
+              <parameter parameter_data_type="character" action_argument="DimmerLevel"/>
+              <parameter parameter_data_type="character">,FadeTime=</parameter>
+              <parameter parameter_data_type="character" action_argument="FadeTime"/>
+              <parameter parameter_data_type="character">,DelayTime=</parameter>
+              <parameter parameter_data_type="character" action_argument="DelayTime"/>
+              <parameter parameter_data_type="character">,bleColorRed=</parameter>
+              <parameter parameter_data_type="character" action_argument="bleColorRed"/>
+              <parameter parameter_data_type="character">,bleColorGreen=</parameter>
+              <parameter parameter_data_type="character" action_argument="bleColorGreen"/>
+              <parameter parameter_data_type="character">,bleColorBlue=</parameter>
+              <parameter parameter_data_type="character" action_argument="bleColorBlue"/>
+              <parameter parameter_data_type="character">,bleColorWhite=</parameter>
+              <parameter parameter_data_type="character" action_argument="bleColorWhite"/>
+              <parameter parameter_data_type="character">,kelvin=</parameter>
+              <parameter parameter_data_type="character" action_argument="kelvin"/>
+              <parameter parameter_data_type="character">,Curve=</parameter>
+              <parameter parameter_data_type="character" action_argument="Curve"/>
+              <parameter parameter_data_type="character">;bleColor=</parameter>
+              <parameter parameter_data_type="character" action_argument="bleColor"/>
+            </parameter_list>
+            <delay ms_delay="10"/>
+          </command>
+        </command_interface>
+      </action>
+
+      <action name="DimUp">
+        <action_argument name="Address1" note=""/>
+        <action_argument name="Address2" note=""/>
+        <action_argument name="Address3" note=""/>
+        <action_argument name="Address4" note=""/>
+        <action_argument name="Address5" note=""/>
+        <action_argument name="Address6" note=""/>
+        <action_argument name="ChangeLevel" note=""/>
+        <action_argument name="FadeTime" note=""/>
+        <action_argument name="DelayTime" note=""/>
+        <command_interface interface="ip">
+          <command response_required="no">
+            <parameter_list>
+              <parameter parameter_data_type="character">dim_up,</parameter>
+              <parameter parameter_data_type="character" action_argument="Address1"/>
+              <parameter parameter_data_type="character">,ChangeLevel=</parameter>
+              <parameter parameter_data_type="character" action_argument="ChangeLevel"/>
+              <parameter parameter_data_type="character">,FadeTime=</parameter>
+              <parameter parameter_data_type="character" action_argument="FadeTime"/>
+              <parameter parameter_data_type="character">,DelayTime=</parameter>
+              <parameter parameter_data_type="character" action_argument="DelayTime"/>
+            </parameter_list>
+            <delay ms_delay="10"/>
+          </command>
+        </command_interface>
+      </action>
+
+      <action name="DimDown">
+        <action_argument name="Address1" note=""/>
+        <action_argument name="Address2" note=""/>
+        <action_argument name="Address3" note=""/>
+        <action_argument name="Address4" note=""/>
+        <action_argument name="Address5" note=""/>
+        <action_argument name="Address6" note=""/>
+        <action_argument name="ChangeLevel" note=""/>
+        <action_argument name="FadeTime" note=""/>
+        <action_argument name="DelayTime" note=""/>
+        <command_interface interface="ip">
+          <command response_required="no">
+            <parameter_list>
+              <parameter parameter_data_type="character">dim_down,</parameter>
+              <parameter parameter_data_type="character" action_argument="Address1"/>
+              <parameter parameter_data_type="character">,ChangeLevel=</parameter>
+              <parameter parameter_data_type="character" action_argument="ChangeLevel"/>
+              <parameter parameter_data_type="character">,FadeTime=</parameter>
+              <parameter parameter_data_type="character" action_argument="FadeTime"/>
+              <parameter parameter_data_type="character">,DelayTime=</parameter>
+              <parameter parameter_data_type="character" action_argument="DelayTime"/>
+            </parameter_list>
+            <delay ms_delay="10"/>
+          </command>
+        </command_interface>
+      </action>
+
+      <action name="LightShow">
+        <action_argument name="Address1" note=""/>
+        <action_argument name="Address2" note=""/>
+        <action_argument name="Address3" note=""/>
+        <action_argument name="Address4" note=""/>
+        <action_argument name="Address5" note=""/>
+        <action_argument name="Address6" note=""/>
+        <action_argument name="type" note=""/>
+        <action_argument name="id" note=""/>
+        <action_argument name="action" note=""/>
+        <command_interface interface="ip">
+          <command response_required="no">
+            <parameter_list>
+              <parameter parameter_data_type="character">light_show,</parameter>
+              <parameter parameter_data_type="character" action_argument="Address1"/>
+              <parameter parameter_data_type="character">,type=</parameter>
+              <parameter parameter_data_type="character" action_argument="type"/>
+              <parameter parameter_data_type="character">,id=</parameter>
+              <parameter parameter_data_type="character" action_argument="id"/>
+              <parameter parameter_data_type="character">,action=</parameter>
+              <parameter parameter_data_type="character" action_argument="action"/>
             </parameter_list>
             <delay ms_delay="10"/>
           </command>
