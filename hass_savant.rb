@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# v1.1.85 raw log of lighting commands (color diagnostics)
 # v1.1.84 native Savant color: dimmer_set accepts R,G,B,W,kelvin,Curve (GE Pro / Savant Smart Bulb entities);
 #         color feedback as <id>_color===RRR,GGG,BBB,WWW,LVL,100|KKKK,LVL,100|Curve
 # v1.1.83 on/off commands use the entity domain (light.* -> light.turn_on, switch.* -> switch.turn_on); fixes issue #1
@@ -1234,6 +1235,8 @@ class SavantConn < EM::Connection
   private
 
   def handle_line(line)
+    # v1.1.85 diagnostic: raw lighting commands, to see exactly what Savant sends.
+    log(:info, :savant_raw_cmd, line) if line.include?('dimmer_') || line.include?('color')
     parts = line.split(',')
     pid = nil
     if parts[0] =~ /^[0-9a-f]{8}$/i && parts.length >= 2
